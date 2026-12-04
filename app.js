@@ -2765,8 +2765,14 @@ if(!PEDSUG_ON){                                  // sin pestaña de pedido, la l
   const _gFS=guionFarmacia; guionFarmacia=function(f){ return _gFS(f).filter(x=>!/^El pedido sugerido/.test(x.t||'')); };
 }
 
+// ---- v1.45 · Resumen de farmacias independientes: solo "Compras OTC del año" y "Última compra OTC"
+// (se quitan las tarjetas "Último trimestre" y "Compras OTC 12 meses").
+const sinKpisExtra=h=>h.replace(/<div class="kpi"><span class="l">Último trimestre[\s\S]*?<\/div>\s*/,'').replace(/<div class="kpi"><span class="l">Compras OTC 12 meses<\/span>[\s\S]*?<\/div>\s*/,'');
+{ const _rV2=resumenV2; resumenV2=function(f){ return sinKpisExtra(_rV2(f)); }; }
+{ const _rV1=resumen; resumen=function(f){ return sinKpisExtra(_rV1(f)); }; }
+
 // ---- Arranque
-const APP_VERSION='1.44';
+const APP_VERSION='1.45';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
