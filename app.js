@@ -2743,8 +2743,30 @@ if(!ENVIO_ON){                                   // pedido sugerido como referen
   const _incE=desvioBrick; desvioBrick=function(f){ return _incE(f).replace(' Elegí la cantidad al lado de cada producto que quieras incorporar.',''); };
 }
 
+// ---- v1.44 · Pestañas de la ficha en tres grupos:
+//   CHEQUEAR (Resumen y Compras/Ventas) · MERCADO (Zona y Marcas) · ACCIONAR (Productos a Incorporar y Baja Rotación).
+// "Pedido Sugerido" queda en pausa: vuelve a ACCIONAR con  pedidoSugerido: true  en config.js
+// (y "Stock Mega" con  stockMega: true). El código de cada pestaña sigue completo.
+const PEDSUG_ON=ONF('pedidoSugerido');
+tabsHTML=function(f){
+  const b=([k,l])=>`<button class="tab" role="tab" data-k="${k}" aria-selected="${k===curTab}">${l}</button>`;
+  const ICK='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const IMK='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>';
+  const IAC='<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z"/></svg>';
+  const IV='<svg class="tv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  const info=TABS_INFO(f), mkt=k=>k==='zona'||k==='marca';
+  const chk=info.filter(t=>!mkt(t[0])), mer=info.filter(t=>mkt(t[0]));
+  const acc=TABS_ACC.filter(t=>t[0]!=='pedidos'||(PEDSUG_ON&&(esFarmacia(f)||PEDCAD_ON)));
+  const grp=(id,ic,tit,L)=>L.length?`<div class="tgrp"><span class="tlab" id="${id}"><span class="ti">${ic}</span>${tit}${IV}</span><div class="trow" role="tablist" aria-labelledby="${id}" style="grid-template-columns:repeat(${Math.min(4,L.length)},minmax(0,1fr))">${L.map(b).join('')}</div></div>`:'';
+  requestAnimationFrame(posCaret);
+  return grp('tl-chk',ICK,'CHEQUEAR',chk)+grp('tl-mer',IMK,'MERCADO',mer)+grp('tl-acc',IAC,'ACCIONAR',acc);
+};
+if(!PEDSUG_ON){                                  // sin pestaña de pedido, la lectura en voz alta tampoco lo menciona
+  const _gFS=guionFarmacia; guionFarmacia=function(f){ return _gFS(f).filter(x=>!/^El pedido sugerido/.test(x.t||'')); };
+}
+
 // ---- Arranque
-const APP_VERSION='1.43';
+const APP_VERSION='1.44';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
