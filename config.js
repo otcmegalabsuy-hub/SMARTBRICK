@@ -6,6 +6,14 @@ window.SMARTBRICK_CONFIG = {
   // Idioma del reconocimiento de voz.
   idiomaVoz: 'es-UY',
 
+  // FUNCIONES EN PAUSA en la versión de lanzamiento.
+  // Para volver a activar una, cambiá su false por true y guardá. No hace falta tocar nada más.
+  rutas: false,          // "Armar rutas"
+  asistente: false,      // Chat del asistente: preguntas escritas y por voz (botón "Preguntar")
+  stockMega: false,      // Pestaña "Stock Mega" y avisos de stock de D4
+  enviarPedido: false,   // Cambiar cantidades y "Enviar pedido (Excel)" / "Copiar como texto"
+  pedidoCadenas: false,  // Pestaña "Pedidos" en cadenas (Farmashop, San Roque, El Túnel, Pigalle)
+
   // MODO PRUEBA: deja este usuario elegido y su contraseña cargada al abrir la app.
   // Cualquiera que abra la dirección puede entrar. Para terminar la prueba, borrá estas 4 líneas.
   demo: {

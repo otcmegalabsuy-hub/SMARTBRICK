@@ -2693,8 +2693,58 @@ document.addEventListener('click',e=>{ const b=e.target.closest('.askbtn'); if(!
 $send.addEventListener('click',()=>{ if(ASK.sr){ stopRec(false); return; } if($in.value.trim()){ sendAsk($in.value); return; } if(!startRec('click')) dictationFallback(); });
 function syncAskBar(){ if(screen==='login'||screen==='carga') closeSheet(); else if(!$sheet.hidden) $('#askCtx').textContent='Sobre: '+ctxLabel(); }
 
+// ---- v1.42 · Rutas en pausa: la primera versión sale sin "Armar rutas".
+// Todo el código de rutas sigue en esta app, apagado. Para volver a activarlo alcanza con poner  rutas: true  en config.js
+// (si config.js no dice nada, las rutas quedan apagadas).
+const RUTAS_ON = CONFIG.rutas === true;
+if(!RUTAS_ON){
+  const st=document.createElement('style');
+  st.textContent='#s-menu .menu > h2, #s-menu .modes, #rutaBar, #s-ruta{display:none!important}';
+  document.head.appendChild(st);
+  document.querySelectorAll('.mode[data-mode="ruta"]').forEach(b=>b.remove());   // sin botón "Armar rutas"
+  MST.mode='farm'; if(store.get('mode','farm')==='ruta') store.set('mode','farm');
+  rutaCtx=()=>'';                                                                 // el asistente no recibe rutas
+  const _showR=show; show=function(s,push){ return _showR(s==='ruta'?'menu':s, push); };
+  // Accesos del inicio: sin "Armar la ruta de hoy". El primero lleva a elegir la farmacia.
+  hoyStats=function(){
+    const s=document.getElementById('hStats'); if(!s||!F) return;
+    const al=F.filter(f=>(f.alertas||[]).some(a=>a.nivel==='alta')).length, nb=Object.keys(Z||{}).length;
+    s.innerHTML=`<button type="button" class="hs" data-hs="farm"><b class="num">${F.length}</b><span>farmacias en tu cartera ›</span></button>`
+      + `<div class="hs al"><b class="num">${al}</b><span>con alertas altas</span></div>`
+      + `<div class="hs"><b class="num">${nb}</b><span>bricks en tu cartera</span></div>`;
+    s.querySelectorAll('b.num').forEach(b=>uxCount(b));
+  };
+}
+
+// ---- v1.43 · Versión de lanzamiento: más funciones en pausa (asistente, Stock Mega, envío de pedidos y pedido en cadenas).
+// Igual que las rutas, el código queda completo en esta app y cada función se vuelve a activar desde config.js
+// (true = activada; si config.js no dice nada, queda apagada).
+const ONF=k=>CONFIG[k]===true;
+const ASIS_ON=ONF('asistente'), STOCK_ON=ONF('stockMega'), ENVIO_ON=ONF('enviarPedido'), PEDCAD_ON=ONF('pedidoCadenas');
+(function(){
+  let css='';
+  if(!ASIS_ON) css+='.askbtn,#askSheet,#recPill,#askTip{display:none!important}';                 // sin chat escrito ni por voz
+  if(!ENVIO_ON) css+='#fpanel .qsel,#pedReset,#copiar,#copiado,#copiarP,#copiarPT,#pedtxt,#enviarInc,#enviarIncT,#copiadoI,#pedtxtI,#incTot,#obar{display:none!important}';
+  if(css){ const st=document.createElement('style'); st.textContent=css; document.head.appendChild(st); }
+})();
+if(!STOCK_ON){                                   // sin pestaña "Stock Mega" ni avisos de stock de D4
+  const i=TABS_ACC.findIndex(t=>t[0]==='stock'); if(i>=0) TABS_ACC.splice(i,1);
+  const _sdS=setData; setData=function(d){ if(d) d.stock_mega=null; return _sdS(d); };
+}
+if(!PEDCAD_ON){                                  // pestaña "Pedidos" solo en farmacias independientes
+  const _tabsP=tabsHTML; tabsHTML=function(f){ const h=_tabsP(f); return (f&&!esFarmacia(f)) ? h.replace(/<button class="tab"[^>]*data-k="pedidos"[^>]*>[\s\S]*?<\/button>/,'') : h; };
+  const _gFP=guionFarmacia; guionFarmacia=function(f){ const S=_gFP(f); return (f&&!esFarmacia(f)) ? S.filter(x=>!/^El pedido sugerido/.test(x.t||'')) : S; };
+}
+if(!ENVIO_ON){                                   // pedido sugerido como referencia: sin cambiar cantidades ni enviar
+  const tP=TABS_ACC.find(t=>t[0]==='pedidos'); if(tP) tP[1]='Pedido<br>Sugerido';
+  const sinAjuste=h=>h.replace('<h2>Realizar pedido</h2>','<h2>Pedido sugerido</h2>').replace(/\s*Las cantidades vienen precargadas[^<]*?\./g,'');
+  const _pedE=pedidos; pedidos=function(f){ return sinAjuste(_pedE(f)); };
+  const _ptE=pedTotHTML; pedTotHTML=function(f,o){ return _ptE(f,o).replace(/^Pedido:/,'Pedido sugerido:'); };
+  const _incE=desvioBrick; desvioBrick=function(f){ return _incE(f).replace(' Elegí la cantidad al lado de cada producto que quieras incorporar.',''); };
+}
+
 // ---- Arranque
-const APP_VERSION='1.41';
+const APP_VERSION='1.43';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
