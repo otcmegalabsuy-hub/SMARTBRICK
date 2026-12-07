@@ -2757,6 +2757,7 @@ tabsHTML=function(f){
   const info=TABS_INFO(f), mkt=k=>k==='zona'||k==='marca';
   const chk=info.filter(t=>!mkt(t[0])), mer=info.filter(t=>mkt(t[0]));
   const acc=TABS_ACC.filter(t=>t[0]!=='pedidos'||(PEDSUG_ON&&(esFarmacia(f)||PEDCAD_ON)));
+  if(typeof conQuiebres==='function'&&conQuiebres(f)) acc.push(['quiebres','Quiebres']);   // v1.46
   const grp=(id,ic,tit,L)=>L.length?`<div class="tgrp"><span class="tlab" id="${id}"><span class="ti">${ic}</span>${tit}${IV}</span><div class="trow" role="tablist" aria-labelledby="${id}" style="grid-template-columns:repeat(${Math.min(4,L.length)},minmax(0,1fr))">${L.map(b).join('')}</div></div>`:'';
   requestAnimationFrame(posCaret);
   return grp('tl-chk',ICK,'CHEQUEAR',chk)+grp('tl-mer',IMK,'MERCADO',mer)+grp('tl-acc',IAC,'ACCIONAR',acc);
@@ -2771,8 +2772,37 @@ const sinKpisExtra=h=>h.replace(/<div class="kpi"><span class="l">Último trimes
 { const _rV2=resumenV2; resumenV2=function(f){ return sinKpisExtra(_rV2(f)); }; }
 { const _rV1=resumen; resumen=function(f){ return sinKpisExtra(_rV1(f)); }; }
 
+// ---- v1.46 · Quiebres (ACCIONAR) en sucursales de Farmashop y San Roque:
+// productos de Megalabs listados en la sucursal con 2 unidades o menos de stock al cierre del mes del Sell-Out.
+// El botón aparece cuando la cadena informa stock por sucursal (hoy Farmashop; el archivo de San Roque trae solo ventas).
+const QUIEBRE_MAX=2;
+function conQuiebres(f){ return !!f&&(f.tipo==='FARMASHOP'||f.tipo==='SAN ROQUE')&&!f.sin_datos&&!!(D.cadenas&&D.cadenas[f.tipo]&&D.cadenas[f.tipo].con_stock); }
+function quiebres(f){
+  const T=esc(TIPO[f.tipo]);
+  const L=(f.productos||[]).filter(p=>p.listado&&p.stock!=null&&p.stock<=QUIEBRE_MAX&&P[p.art])
+    .sort((a,b)=>Math.max(0,a.stock)-Math.max(0,b.stock)||(b.u_cadena||0)-(a.u_cadena||0)||(b.u||0)-(a.u||0));
+  const sin=L.filter(p=>p.stock<=0).length, bajo=L.length-sin;
+  const wI='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5"/><path d="M12 17.5h.01"/></svg>';
+  const okI='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>';
+  const pl=(n,a,b)=>n+' '+(n===1?a:b);
+  const head=`<section class="sec"><div class="sec-h"><h2>Quiebres</h2><span class="src">Sell-Out ${T} · cierre de ${esc(PR.so)}</span></div>
+    <span class="small" style="margin-top:-4px">Productos de Megalabs listados en esta sucursal con ${QUIEBRE_MAX} unidades o menos de stock.</span>`;
+  if(!L.length) return head+`<div class="sm-res ok">${okI}<span>Ningún producto de Megalabs tiene ${QUIEBRE_MAX} unidades o menos en esta sucursal.</span></div></section>`;
+  const txt = !sin ? `<b>${pl(bajo,'producto','productos')} con 1 o 2 unidades.</b>`
+    : !bajo ? `<b>${pl(sin,'producto','productos')} sin stock.</b>`
+    : `<b>${pl(L.length,'producto','productos')} con ${QUIEBRE_MAX} unidades o menos:</b> ${sin} sin stock y ${bajo} con 1 o 2 unidades.`;
+  const res=`<div class="sm-res warn">${wI}<span>${txt}</span></div>`;
+  const fila=p=>`<tr${p.stock<=0?' class="s0"':''}><td>${esc(P[p.art].n)}</td><td class="num">${p.stock<=0?'<span class="chip-s nost">Sin stock</span>':`<b class="num">${n0(p.stock)}</b>`}</td><td class="num">${n0(p.u||0)}</td><td class="num">${nf1.format(p.u_cadena||0)}</td></tr>`;
+  return head+res+`<table class="ptab sm suct"><thead><tr><th>Producto</th><th>Stock</th><th>Vendió</th><th>Prom.</th></tr></thead><tbody>${L.map(fila).join('')}</tbody></table>
+    <span class="small">Stock y ventas de ${esc(PR.so)} informados por ${T} (no es stock en tiempo real). Vendió = unidades de esta sucursal en el mes. Prom. = unidades por mes de la sucursal promedio de ${T}. Primero van los productos sin stock y los que más se venden en la cadena.</span></section>`;
+}
+{ const _rftQ=renderFarmTab; renderFarmTab=function(){
+    if(curTab!=='quiebres') return _rftQ();
+    const p=$('#fpanel'); p.innerHTML=quiebres(cur); p.insertAdjacentHTML('beforeend', fuentes()); uxAnimPanel(p); uxBarSync();
+  }; }
+
 // ---- Arranque
-const APP_VERSION='1.45';
+const APP_VERSION='1.46';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
