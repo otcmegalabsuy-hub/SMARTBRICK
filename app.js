@@ -2812,8 +2812,19 @@ if(!ONF('marcas')){
   document.addEventListener('click',e=>{ if(e.target.closest('#fpanel [data-marca], #fpanel #analizar')){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 }
 
+// ---- v1.48 · Resumen de sucursales de cadenas: solo "Venta del mes (sin IVA)" y "Contra sucursal promedio"
+// (se quitan "Unidades en el mes" y "Puesto en la cadena"). La lectura en voz alta dice lo mismo que se ve.
+const sinKpisCadena=h=>h.replace(/<div class="kpi"><span class="l">Unidades (?:vendidas )?en [^<]*<\/span>[\s\S]*?<\/div>\s*/,'').replace(/<div class="kpi"><span class="l">Puesto en la cadena<\/span>[\s\S]*?<\/div>\s*/,'');
+{ const _rV2c=resumenV2; resumenV2=function(f){ const h=_rV2c(f); return f&&!esFarmacia(f)?sinKpisCadena(h):h; }; }
+{ const _rV1c=resumen; resumen=function(f){ const h=_rV1c(f); return f&&!esFarmacia(f)?sinKpisCadena(h):h; }; }
+{ const _kH=kpiHablado; kpiHablado=function(f){
+    if(!f||f.sin_datos||esFarmacia(f)) return _kH(f);
+    const k=f.kpi||{}, T=TIPO[f.tipo], d=k.indice==null?null:k.indice-100;
+    return `En ${PR.so} vendió ${dinero(k.venta)} sin IVA en productos O T C de Megalabs${d==null?'':d===0?', igual que la sucursal promedio de '+T:', '+pctH(d,'más','menos')+' que la sucursal promedio de '+T}.`;
+  }; }
+
 // ---- Arranque
-const APP_VERSION='1.47';
+const APP_VERSION='1.48';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
