@@ -2831,8 +2831,71 @@ const sinKpisCadena=h=>h.replace(/<div class="kpi"><span class="l">Unidades (?:v
     return `En ${PR.so} vendió ${dinero(k.venta)} sin IVA en productos O T C de Megalabs${d==null?'':d===0?', igual que la sucursal promedio de '+T:', '+pctH(d,'más','menos')+' que la sucursal promedio de '+T}.`;
   }; }
 
+// ---- v1.50 · Sucursales de Farmashop y San Roque: debajo de "Qué mirar antes de entrar", tres botones:
+//   Evolución de la sucursal · Ritmo de las marcas · Promedio sucursal (mix de marcas de la sucursal vs. la cadena).
+// Datos: Sell-Out de la cadena (un mes por carga). La evolución mes a mes necesita el Sell-Out de meses anteriores.
+const CX={k:null, id:null};
+const esCadSO=f=>!!f&&!f.sin_datos&&(f.tipo==='FARMASHOP'||f.tipo==='SAN ROQUE')&&!!(D.cadenas&&D.cadenas[f.tipo]&&D.cadenas[f.tipo].p);
+function cadAgg(t){
+  const c=D.cadenas[t], m={}; let tot=0;
+  Object.entries(c.p).forEach(([a,v])=>{ const b=P[a]&&P[a].m; if(!b) return; m[b]=(m[b]||0)+(v[0]||0); tot+=v[0]||0; });
+  return {m, tot, n:c.n_suc||1, dias:c.dias||30, conStock:!!c.con_stock};
+}
+function sucAgg(f){ const m={}; let tot=0; (f.marcas||[]).forEach(x=>{ m[x.marca]=(m[x.marca]||0)+(x.u||0); tot+=x.u||0; }); return {m, tot}; }
+function cxEvol(f){
+  const k=f.kpi||{}, T=esc(TIPO[f.tipo]), H=f.so_hist;
+  if(Array.isArray(H)&&H.length>1){
+    const mx=Math.max(...H.map(x=>Math.max(x.u||0,x.prom||0)),1);
+    return `<table class="ptab sm"><thead><tr><th>Mes</th><th>Unid.</th><th>Prom. ${T}</th><th>Índice</th></tr></thead><tbody>${H.map(x=>{ const i=x.prom?Math.round((x.u||0)/x.prom*100):null; return `<tr><td>${esc(x.mes)}<div style="height:6px;border-radius:3px;background:var(--brand);width:${Math.round((x.u||0)/mx*100)}%;margin-top:4px"></div></td><td class="num">${n0(x.u||0)}</td><td class="num">${n0(x.prom||0)}</td><td class="num ${i==null?'':i>=100?'up':'down'}">${i==null?'–':i}</td></tr>`; }).join('')}</tbody></table>
+      <span class="small">Sell-Out ${T}: unidades de productos OTC Megalabs por mes, contra la sucursal promedio de la cadena.</span>`;
+  }
+  return `<div class="kpis"><div class="kpi"><span class="l">${esc(perSO())}</span><span class="v num">${n0(k.unid)}</span><span class="s">unidades · ${moneyC(k.venta)} sin IVA</span></div>
+      <div class="kpi"><span class="l">Contra sucursal promedio</span><span class="v num ${k.indice>=100?'up':'down'}">${k.indice}</span><span class="s">100 = promedio (${n0(k.prom_cadena)} unid.)</span></div></div>
+    <div class="soon"><b>La evolución mes a mes todavía no está disponible</b><span class="small">El Sell-Out de ${T} que hay cargado es de un solo mes (${esc(perSO())}). Con los archivos de Sell-Out de meses anteriores, acá se ve cómo vienen las unidades y la venta de esta sucursal mes a mes, contra la sucursal promedio.</span></div>`;
+}
+function cxRitmo(f){
+  const C=cadAgg(f.tipo), S=sucAgg(f), T=esc(TIPO[f.tipo]), sem=C.dias/7, fs=C.conStock;
+  const stk={}; if(fs) (f.productos||[]).forEach(p=>{ const b=P[p.art]&&P[p.art].m; if(b&&p.listado&&p.stock!=null) stk[b]=(stk[b]||0)+Math.max(0,p.stock); });
+  const bs=[...new Set([...Object.keys(S.m),...Object.keys(C.m)])].filter(b=>(S.m[b]||0)>0||(C.m[b]||0)/C.n>=0.5);
+  const R=bs.map(b=>{ const u=S.m[b]||0, pr=(C.m[b]||0)/C.n; return {b, u, pr, i:pr?Math.round(u/pr*100):null, st:fs?(stk[b]||0):null, cob:fs&&u>0?(stk[b]||0)/(u/sem):null}; })
+    .sort((x,y)=>y.u-x.u||y.pr-x.pr);
+  if(!R.length) return '<div class="empty">No hay ventas de marcas de Megalabs en esta sucursal en el mes.</div>';
+  return `<table class="ptab sm"><thead><tr><th>Marca</th><th>Acá</th><th>Prom.</th><th>Índice</th>${fs?'<th>Cob.</th>':''}</tr></thead><tbody>${R.map(r=>`<tr><td>${esc(marca(r.b))}</td><td class="num"><b>${n0(r.u)}</b></td><td class="num">${nf1.format(r.pr)}</td><td class="num ${r.i==null?'':r.i>=100?'up':'down'}">${r.i==null?'–':r.i}</td>${fs?`<td class="num">${r.cob==null?(r.st?'<span class="chip-s">sin venta</span>':'–'):nf1.format(r.cob)+' sem.'}</td>`:''}</tr>`).join('')}</tbody></table>
+    <span class="small">Unidades vendidas por marca en ${esc(PR.so)}. Prom. = sucursal promedio de ${T} (${n0(C.n)} sucursales). Índice 100 = igual al promedio: más de 100, la marca rota más rápido que en la sucursal promedio.${fs?' Cob. = semanas de venta que cubre el stock de la sucursal al cierre del mes.':''}</span>`;
+}
+function cxProm(f){
+  const C=cadAgg(f.tipo), S=sucAgg(f), k=f.kpi||{}, T=esc(TIPO[f.tipo]), d=k.indice==null?null:k.indice-100;
+  const pc=(u,t)=>t?u/t*100:0;
+  const bs=[...new Set([...Object.keys(S.m),...Object.keys(C.m)])].filter(b=>pc(C.m[b]||0,C.tot)>=0.5||pc(S.m[b]||0,S.tot)>=0.5)
+    .map(b=>({b, s:pc(S.m[b]||0,S.tot), c:pc(C.m[b]||0,C.tot)})).sort((x,y)=>y.c-x.c);
+  const wI='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>';
+  const head=d==null?'':`<div class="sm-res ${d>=0?'ok':'warn'}">${wI}<span><b>${d===0?'Vende lo mismo que':`Vende ${Math.abs(d)}% ${d>0?'más':'menos'} que`} la sucursal promedio de ${T}:</b> ${n0(k.unid)} unidades contra ${n0(k.prom_cadena)} en ${esc(PR.so)}.</span></div>`;
+  return head+`<table class="ptab sm"><thead><tr><th>Marca</th><th>Sucursal</th><th>${T}</th><th>Dif.</th></tr></thead><tbody>${bs.map(x=>{ const df=x.s-x.c; return `<tr><td>${esc(marca(x.b))}</td><td class="num"><b>${nf1.format(x.s)}%</b></td><td class="num">${nf1.format(x.c)}%</td><td class="num ${Math.abs(df)>=1?cls(df):''}">${pp(Math.round(df*10)/10)}</td></tr>`; }).join('')}</tbody></table>
+    <span class="small">Participación de cada marca en las unidades de productos OTC Megalabs de ${esc(PR.so)}: en esta sucursal y en el total de ${T}. Dif. positiva: la marca pesa más en esta sucursal que en la cadena.</span>`;
+}
+const CX_OPT=[['evol','Evolución','de la sucursal',cxEvol],['ritmo','Ritmo','de las marcas',cxRitmo],['prom','Promedio','sucursal',cxProm]];
+function cxBody(f){ const o=CX_OPT.find(x=>x[0]===CX.k); return o?o[3](f):''; }
+function cxBlock(f){
+  if(CX.id!==f.id){ CX.k=null; CX.id=f.id; }
+  return `<section class="sec" id="cxSec"><div class="sec-h"><h2>Más sobre esta sucursal</h2><span class="src">Sell-Out ${esc(TIPO[f.tipo])}</span></div>
+    <div class="opt3" role="group" aria-label="Más sobre esta sucursal">${CX_OPT.map(([k,a,b])=>`<button type="button" data-cx="${k}" aria-pressed="${k===CX.k}"><b>${a}</b>${b}</button>`).join('')}</div>
+    <div id="cxPanel" style="display:flex;flex-direction:column;gap:10px"${CX.k?'':' hidden'}>${CX.k?cxBody(f):''}</div></section>`;
+}
+{ const _rV2x=resumenV2; resumenV2=function(f){
+    const h=_rV2x(f); if(!esCadSO(f)) return h;
+    const a=h.indexOf('<section class="green"'), e=a<0?-1:h.indexOf('</section>',a);
+    return e<0 ? h+cxBlock(f) : h.slice(0,e+10)+cxBlock(f)+h.slice(e+10);
+  }; }
+document.addEventListener('click',e=>{
+  const b=e.target.closest('#fpanel [data-cx]'); if(!b||!cur) return;
+  CX.k = CX.k===b.dataset.cx ? null : b.dataset.cx; CX.id=cur.id;
+  document.querySelectorAll('#fpanel [data-cx]').forEach(x=>x.setAttribute('aria-pressed', x.dataset.cx===CX.k));
+  const pn=document.getElementById('cxPanel'); if(!pn) return;
+  pn.innerHTML=CX.k?cxBody(cur):''; pn.hidden=!CX.k;
+});
+
 // ---- Arranque
-const APP_VERSION='1.49';
+const APP_VERSION='1.50';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
