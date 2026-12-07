@@ -2754,8 +2754,10 @@ tabsHTML=function(f){
   const IMK='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>';
   const IAC='<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z"/></svg>';
   const IV='<svg class="tv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-  const info=TABS_INFO(f), mkt=k=>k==='zona'||k==='marca';
-  const chk=info.filter(t=>!mkt(t[0])), mer=info.filter(t=>mkt(t[0]));
+  // v1.47 · CHEQUEAR: Resumen, Compras (solo independientes) y Zona. Sin grupo MERCADO.
+  // "Ventas" (cadenas) y "Marcas" quedan en pausa: vuelven con  ventasCadenas: true  y  marcas: true  en config.js.
+  const info=TABS_INFO(f);
+  const chk=info.filter(t=>(t[0]!=='ventas'||ONF('ventasCadenas'))&&(t[0]!=='marca'||ONF('marcas'))), mer=[];
   const acc=TABS_ACC.filter(t=>t[0]!=='pedidos'||(PEDSUG_ON&&(esFarmacia(f)||PEDCAD_ON)));
   if(typeof conQuiebres==='function'&&conQuiebres(f)) acc.push(['quiebres','Quiebres']);   // v1.46
   const grp=(id,ic,tit,L)=>L.length?`<div class="tgrp"><span class="tlab" id="${id}"><span class="ti">${ic}</span>${tit}${IV}</span><div class="trow" role="tablist" aria-labelledby="${id}" style="grid-template-columns:repeat(${Math.min(4,L.length)},minmax(0,1fr))">${L.map(b).join('')}</div></div>`:'';
@@ -2801,8 +2803,17 @@ function quiebres(f){
     const p=$('#fpanel'); p.innerHTML=quiebres(cur); p.insertAdjacentHTML('beforeend', fuentes()); uxAnimPanel(p); uxBarSync();
   }; }
 
+// ---- v1.47 · Sin "Marcas": se ocultan también sus accesos dentro de la ficha
+// (botón "Analizar por marcas" del Resumen y los nombres de marca clicables en Compras). Vuelve con  marcas: true.
+if(!ONF('marcas')){
+  const st=document.createElement('style');
+  st.textContent='#fpanel #analizar{display:none!important}#fpanel button.lnk[data-marca]{pointer-events:none;color:inherit;text-decoration:none;font:inherit;cursor:default}';
+  document.head.appendChild(st);
+  document.addEventListener('click',e=>{ if(e.target.closest('#fpanel [data-marca], #fpanel #analizar')){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+}
+
 // ---- Arranque
-const APP_VERSION='1.46';
+const APP_VERSION='1.47';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
