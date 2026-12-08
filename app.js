@@ -2895,7 +2895,7 @@ document.addEventListener('click',e=>{
 });
 
 // ---- Arranque
-const APP_VERSION='1.50';
+const APP_VERSION='1.51';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
