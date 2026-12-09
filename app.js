@@ -2948,8 +2948,15 @@ function cxRitmo2(f){
   const i=CX_OPT.findIndex(x=>x[0]==='prom'); if(i>=0) CX_OPT.splice(i,1);
   const st=document.createElement('style'); st.textContent='#cxSec .opt3{grid-template-columns:repeat(2,minmax(0,1fr))}'; document.head.appendChild(st); }
 
+// ---- v1.55 · Zona: "Cuánto se vendió de OTC Megalabs" y barras "OTC en Brick" / "OTC todos los Bricks"
+{ const _bc=brickCard; brickCard=function(...a){ return _bc(...a)
+    .replace('<span class="l">Cuánto de eso es de Megalabs</span>','<span class="l">Cuánto se vendió de OTC Megalabs</span>')
+    .replace('<div class="zb"><span>Este brick</span>','<div class="zb"><span>OTC en Brick</span>')
+    .replace('<div class="zb c"><span>Tu cartera</span>','<div class="zb c"><span>OTC todos los Bricks</span>'); };
+  const st=document.createElement('style'); st.textContent='.zbars .zb{grid-template-columns:130px minmax(0,1fr) 48px}.zbars .zb>span:first-child{white-space:nowrap}'; document.head.appendChild(st); }
+
 // ---- Arranque
-const APP_VERSION='1.54';
+const APP_VERSION='1.55';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
