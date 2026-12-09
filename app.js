@@ -2991,8 +2991,11 @@ function zona2(f){
 zona=zona2;
 { const st=document.createElement('style'); st.textContent='.tops div{grid-template-columns:minmax(0,1fr) 96px 74px;align-items:baseline}.tops div>span:nth-child(n+2){text-align:right}.tops .tops-h{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line,#e5e7eb);padding-bottom:3px}'; document.head.appendChild(st); }
 
+// ---- v1.57 · Zona: sin la sección "Cadenas en esta zona"
+{ const _z=zona; zona=function(f){ return _z(f).replace(/\s*<section class="sec"><div class="sec-h"><h2>Cadenas en esta zona<\/h2>[\s\S]*?<\/section>/,''); }; }
+
 // ---- Arranque
-const APP_VERSION='1.56';
+const APP_VERSION='1.57';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
