@@ -3039,8 +3039,11 @@ const sinNSuc=h=>h.replace(/ \(\d[\d.]* sucursales\)/g,'').replace(/promedio de 
 { const _kl=kpiLine; kpiLine=function(f){ const h=_kl(f); return f&&!esFarmacia(f)?sinNSuc(h):h; }; }
 CX_OPT.forEach(o=>{ const fn=o[3]; o[3]=function(f){ return sinNSuc(fn(f)); }; });
 
+// ---- v1.62 · Marcas: "Lo más importante" pasa a "Lo más importante en este Brick"
+{ const _ms=marcaScreen; marcaScreen=function(f){ return _ms(f).replace('<h2 class="mhead">Lo más importante</h2>','<h2 class="mhead">Lo más importante en este Brick</h2>'); }; }
+
 // ---- Arranque
-const APP_VERSION='1.61';
+const APP_VERSION='1.62';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
