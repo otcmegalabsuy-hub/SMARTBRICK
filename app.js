@@ -2902,8 +2902,36 @@ const txtSucNueva=f=>`Sucursal nueva en tu cartera: todavía no hay datos de Sel
 { const _kN=kpiLine; kpiLine=function(f){ return esSucNueva(f)?'Sucursal nueva: todavía sin datos de Sell-Out.':_kN(f); }; }
 { const _kH=kpiHablado; kpiHablado=function(f){ return esSucNueva(f)?txtSucNueva(f):_kH(f); }; }
 
+// ---- v1.52 · Sucursales de cadenas: sin "(sin IVA)" y "Contra sucursal promedio" según la región
+// (Montevideo contra las sucursales de Montevideo de la cadena; Interior contra las del Interior).
+// Los datos traen kpi.region, kpi.prom_reg, kpi.n_reg y kpi.indice_reg; si faltan, se usa el promedio de toda la cadena.
+const regOK=f=>!!f&&!f.sin_datos&&!esFarmacia(f)&&!!f.kpi&&f.kpi.indice_reg!=null;
+const regCorto=f=>f.kpi.region==='Montevideo'?'Montevideo':'Interior';
+const regLargo=f=>f.kpi.region==='Montevideo'?'en Montevideo':'en el Interior';
+const kpiRegHTML=f=>{ const k=f.kpi; return `<div class="kpi"><span class="l">Contra sucursal promedio</span><span class="v num ${k.indice_reg>=100?'up':'down'}">${k.indice_reg}</span><span class="s">100 = promedio ${regCorto(f)} (${n0(k.prom_reg)} unid.)</span></div>`; };
+const sinIVA=h=>h.replace(/ \(sin IVA\)<\/span>/g,'</span>').replace(/unidades y venta sin IVA de productos/g,'unidades y venta de productos').replace(/(\$[^<]*?) sin IVA<\/span>/g,'$1</span>');
+const conReg=(h,f)=>{ if(!regOK(f)) return h;
+  h=h.replace(/<div class="kpi"><span class="l">Contra (?:la )?sucursal promedio<\/span>[\s\S]*?<\/div>/,kpiRegHTML(f));
+  return h.replace(/(unidades y venta de productos OTC Megalabs\.)/,`$1 Sucursal promedio: promedio de ${n0(f.kpi.n_reg)} sucursales de ${esc(TIPO[f.tipo])} ${f.kpi.region==='Montevideo'?'de Montevideo':'del Interior'}.`); };
+{ const _r2=resumenV2; resumenV2=function(f){ return conReg(sinIVA(_r2(f)),f); }; }
+{ const _r1=resumen; resumen=function(f){ return conReg(sinIVA(_r1(f)),f); }; }
+{ const _kl=kpiLine; kpiLine=function(f){ const h=_kl(f); return regOK(f)?h.replace(/índice [^ ]+ ·/,`índice ${f.kpi.indice_reg} vs. ${regCorto(f)} ·`):h; }; }
+{ const _kh=kpiHablado; kpiHablado=function(f){
+    if(!regOK(f)) return _kh(f);
+    const k=f.kpi, T=TIPO[f.tipo], d=k.indice_reg-100, q='la sucursal promedio de '+T+' '+regLargo(f);
+    return `En ${PR.so} vendió ${dinero(k.venta)} en productos O T C de Megalabs, ${d===0?'igual que '+q:pctH(d,'más','menos')+' que '+q}.`;
+  }; }
+{ const ev=CX_OPT.find(x=>x[0]==='evol'), _ev=ev[3]; ev[3]=function(f){ return conReg(sinIVA(_ev(f)),f); }; }
+{ const pr=CX_OPT.find(x=>x[0]==='prom'), _pr=pr[3]; pr[3]=function(f){
+    const h=_pr(f); if(!regOK(f)) return h;
+    const k=f.kpi, d=k.indice_reg-100, T=esc(TIPO[f.tipo]);
+    const wI='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>';
+    const head=`<div class="sm-res ${d>=0?'ok':'warn'}">${wI}<span><b>${d===0?'Vende lo mismo que':`Vende ${Math.abs(d)}% ${d>0?'más':'menos'} que`} la sucursal promedio de ${T} ${regLargo(f)}:</b> ${n0(k.unid)} unidades contra ${n0(k.prom_reg)} en ${esc(PR.so)}.</span></div>`;
+    return h.replace(/^<div class="sm-res[^"]*">[\s\S]*?<\/span><\/div>/,head);
+  }; }
+
 // ---- Arranque
-const APP_VERSION='1.51';
+const APP_VERSION='1.52';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
