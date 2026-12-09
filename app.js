@@ -3030,8 +3030,17 @@ compras=compras2;
       .replace(/<section class="sec"><div class="sec-h"><h2>Presentaciones que compra<\/h2>[\s\S]*?<\/section>/,'');
   }; }
 
+// ---- v1.61 · Cadenas: sin la cantidad de sucursales en los textos (los vendedores no visitan todas las sucursales)
+const sinNSuc=h=>h.replace(/ \(\d[\d.]* sucursales\)/g,'').replace(/promedio de \d[\d.]* sucursales de/g,'promedio de las sucursales de')
+  .replace(/Comparado con las \d*\s*sucursales de/g,'Comparado con las sucursales de').replace(/ · puesto \d+ de \d+/g,'');
+{ const _r2=resumenV2; resumenV2=function(f){ const h=_r2(f); return f&&!esFarmacia(f)?sinNSuc(h):h; }; }
+{ const _r1=resumen; resumen=function(f){ const h=_r1(f); return f&&!esFarmacia(f)?sinNSuc(h):h; }; }
+{ const _br=bajaRotacion; bajaRotacion=function(f){ const h=_br(f); return f&&!esFarmacia(f)?sinNSuc(h):h; }; }
+{ const _kl=kpiLine; kpiLine=function(f){ const h=_kl(f); return f&&!esFarmacia(f)?sinNSuc(h):h; }; }
+CX_OPT.forEach(o=>{ const fn=o[3]; o[3]=function(f){ return sinNSuc(fn(f)); }; });
+
 // ---- Arranque
-const APP_VERSION='1.60';
+const APP_VERSION='1.61';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
