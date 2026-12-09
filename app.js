@@ -3020,8 +3020,18 @@ function compras2(f){
 }
 compras=compras2;
 
+// ---- v1.60 · Marcas en farmacias independientes: solo "Lo más importante" y "Detalles <marca>"
+// (sin Unidades por mes, Presentaciones que compra, la marca en la zona, share en la cartera ni cadenas de la zona).
+{ const _ms=marcaScreen; marcaScreen=function(f){
+    const h=_ms(f); if(!f||!esFarmacia(f)) return h;
+    const d=h.indexOf('<h2 class="mhead">Detalles'), z=d<0?-1:h.indexOf('<h2 class="mhead">',d+10);
+    return (z>0?h.slice(0,z):h)
+      .replace(/<section class="sec"><div class="sec-h"><h2>Unidades por mes<\/h2>[\s\S]*?<\/section>\s*/,'')
+      .replace(/<section class="sec"><div class="sec-h"><h2>Presentaciones que compra<\/h2>[\s\S]*?<\/section>/,'');
+  }; }
+
 // ---- Arranque
-const APP_VERSION='1.59';
+const APP_VERSION='1.60';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
