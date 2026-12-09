@@ -2994,8 +2994,17 @@ zona=zona2;
 // ---- v1.57 · Zona: sin la sección "Cadenas en esta zona"
 { const _z=zona; zona=function(f){ return _z(f).replace(/\s*<section class="sec"><div class="sec-h"><h2>Cadenas en esta zona<\/h2>[\s\S]*?<\/section>/,''); }; }
 
+// ---- v1.58 · Cadenas (todo lo que no es farmacia independiente): "Productos a Incorporar" pasa a llamarse "Sin Venta último SellOut".
+// Las independientes siguen con "Productos a Incorporar".
+{ const _t=tabsHTML; tabsHTML=function(f,...a){ const h=_t(f,...a); return f&&!esFarmacia(f)?h.replace('Productos a<br>Incorporar','Sin Venta<br>último SellOut'):h; }; }
+{ const _d=desvioBrick; desvioBrick=function(f){
+    if(!f||esFarmacia(f)) return _d(f);
+    if(f.sin_datos) return `<section class="sec"><div class="sec-h"><h2>Sin Venta último SellOut</h2></div><div class="empty">${f.central?esc(TIPO[f.tipo]||f.tipo)+' no informa Sell-Out por sucursal':'Sucursal nueva: todavía no hay datos de Sell-Out de esta sucursal'}, así que no se puede ver qué productos no vendió.</div></section>`;
+    return _d(f).replace('<h2>Productos a Incorporar</h2>','<h2>Sin Venta último SellOut</h2>');
+  }; }
+
 // ---- Arranque
-const APP_VERSION='1.57';
+const APP_VERSION='1.58';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
