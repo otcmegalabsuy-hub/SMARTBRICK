@@ -3003,8 +3003,25 @@ zona=zona2;
     return _d(f).replace('<h2>Productos a Incorporar</h2>','<h2>Sin Venta último SellOut</h2>');
   }; }
 
+// ---- v1.59 · Compras por marca (independientes): sin "Peso: farmacia / zona"; se suman las unidades de cada marca
+function compras2(f){
+  if(f.sin_datos) return '<div class="empty">Sin compras registradas en Venta Real.</div>';
+  const M=f.marcas.filter(m=>(m.v26||0)!==0||(m.v25||0)!==0||(m.u26||0)!==0);
+  const tabla = `<div class="tscroll"><table><thead><tr><th>Marca</th><th class="r">${PR.ytdH}</th><th class="r">vs. ${String(PR.Y0).slice(2)}</th><th class="r">Unidades</th></tr></thead><tbody>${
+    M.map(m=>`<tr><td style="font-weight:700"><button class="lnk" data-marca="${esc(m.marca)}">${esc(marca(m.marca))}</button></td><td class="r num">${moneyC(m.v26)}</td><td class="r num ${cls(m.var)}">${m.v25>0?pct(m.var):(m.v26>0?'nuevo':'–')}</td><td class="r num">${n0(m.u26||0)}</td></tr>`).join('')}</tbody></table></div>`;
+  const PRS=f.productos.map(p=>({...p,...P[p.art]}));
+  const dejo=PRS.filter(p=>p.estado==='dejo'), act=PRS.filter(p=>p.estado==='activo').sort((a,b)=>(b.u12||0)-(a.u12||0)), nunca=PRS.filter(p=>p.estado==='nunca');
+  const lista = arr => `<div class="tscroll"><table><thead><tr><th>Producto</th><th class="r">Últ. 12 meses</th><th class="r">Última compra</th></tr></thead><tbody>${arr.map(p=>`<tr><td>${esc(p.n)}</td><td class="r num">${n0(p.u12)}</td><td class="r num">${p.dias==null?'–':'hace '+p.dias+' d'}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<section class="sec"><div class="sec-h"><h2>Compras por marca</h2><span class="src">Venta Real</span></div>${tabla}
+      <span class="small">Compras de la farmacia a Megalabs (Venta Real): ${PR.ytd} en $ netos, contra ${PR.ytd25}, y en unidades. Tocá una marca para ver sus tableros.</span></section>
+    ${dejo.length?`<section class="sec"><div class="sec-h"><h2>Dejó de comprar</h2><span class="src">${dejo.length} producto${dejo.length>1?'s':''}</span></div><span class="small">Los compró ${PR.dejo} y en el mismo período de ${PR.Y} no (Venta Real al ${D.corte.venta_real}).</span>${lista(dejo)}</section>`:''}
+    <section class="sec"><div class="sec-h"><h2>Lo que compra</h2><span class="src">${act.length} productos · Venta Real, 12 meses al ${D.corte.venta_real}</span></div>${lista(act)}</section>
+    ${nunca.length?`<section class="sec"><details><summary>No compró nunca (${nunca.length} productos)</summary><div class="small" style="padding-top:6px">${nunca.map(p=>esc(p.n)).join(' · ')}</div></details></section>`:''}`;
+}
+compras=compras2;
+
 // ---- Arranque
-const APP_VERSION='1.58';
+const APP_VERSION='1.59';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
