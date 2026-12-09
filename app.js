@@ -2955,8 +2955,44 @@ function cxRitmo2(f){
     .replace('<div class="zb c"><span>Tu cartera</span>','<div class="zb c"><span>OTC todos los Bricks</span>'); };
   const st=document.createElement('style'); st.textContent='.zbars .zb{grid-template-columns:130px minmax(0,1fr) 48px}.zbars .zb>span:first-child{white-space:nowrap}'; document.head.appendChild(st); }
 
+// ---- v1.56 · Zona: "Categorías en este Brick", los 5 productos que más venden por categoría, con títulos Market share y Evolución
+// Período: año móvil de CloseUp (los datos cargados no traen YTD).
+function top5(b,c){
+  const cu=D.cu&&D.cu[b]&&D.cu[b][c.cat];
+  if(!cu) return (c.top||[]).map(t=>({n:t.producto,g:t.grupo,s:t.share,e:t.crec}));
+  const T=cu.tot[7]||0;
+  return cu.rows.filter(r=>!r.o&&r.v[7]>0).sort((x,y)=>y.v[7]-x.v[7]).slice(0,5)
+    .map(r=>({n:r.b?marca(r.b):r.p, g:!!r.g, s:T?r.v[7]/T*100:0, e:r.v[6]>0?Math.round((r.v[7]/r.v[6]-1)*1000)/10:null}));
+}
+function zona2(f){
+  const z=Z[f.brick];
+  if(!z) return '<div class="empty">Este punto de venta no tiene brick asignado en el maestro, así que no hay datos de su zona.</div>';
+  const vs = z.share_meg - D.share_cartera;
+  const cats = z.cats;
+  const mk = cats.reduce((s,c)=>s+c.mercado,0), mk0 = cats.reduce((s,c)=>s+(c.crec==null?c.mercado:c.mercado/(1+c.crec/100)),0), mkg = mk0? (mk/mk0-1)*100 : null;
+  const catHTML = c => {
+    const mm = c.marcas.filter(m=>m.share>0);
+    return `<div class="cat"><div class="cat-h"><b>${esc(c.nombre)}</b><span class="small num">${moneyC(c.mercado)} · <span class="${cls(c.crec)}">${pct(c.crec)}</span></span></div>
+      ${mm.map(m=>`<div class="share-row"><span>${esc(marca(m.marca))}</span><span class="big num">${nf1.format(m.share)}%</span><span class="num ${cls(m.delta_pp)}">${pp(m.delta_pp)}</span><span class="small">de share</span></div>`).join('')}
+      <div class="tops"><div class="tops-h"><span>Producto</span><span>Market share</span><span>Evolución</span></div>${top5(f.brick,c).map(t=>`<div><span>${esc(t.n)}${t.g?'<span class="g">GRUPO</span>':''}</span><span class="num">${nf1.format(t.s)}%</span><span class="num ${cls(t.e)}">${pct(t.e)}</span></div>`).join('')}</div>
+      ${c.riser?`<span class="small">Competidor que más gana: <b style="color:var(--ink)">${esc(c.riser.producto)}</b> (${esc(c.riser.corp)}), ${pp(c.riser.delta_pp)} en el año.</span>`:''}
+    </div>`; };
+  const cz=z.cadenas||{sucursales:[],top:[]};
+  return `${brickCard(Object.assign({brick:f.brick},z),mk,mkg,cats.length)}
+    <section class="sec"><div class="sec-h"><h2>Categorías en este Brick</h2><span class="src">CloseUp · ${perCU12()}</span></div>
+      ${cats.slice(0,6).map(catHTML).join('')}
+      ${cats.length>6?`<details><summary>Ver las otras ${cats.length-6} categorías</summary>${cats.slice(6).map(catHTML).join('')}</details>`:''}
+      <span class="small">Los 5 productos que más venden en cada categoría, en el año móvil ${perCU12()}. Market share = parte de la venta en $ de la categoría en este brick. Evolución = crecimiento de su venta en $ contra los 12 meses anteriores. <span class="g" style="margin-left:0">GRUPO</span> = laboratorios del Grupo Megalabs.</span></section>
+    <section class="sec"><div class="sec-h"><h2>Cadenas en esta zona</h2><span class="src">Sell-Out ${PR.soY}</span></div>
+      ${cz.sucursales.length?`<div>${cz.sucursales.map(s=>`<div class="suc"><button class="back" style="min-height:32px;padding:0;text-align:left" data-open="${esc(s.id)}">${esc(s.nombre)}</button><span class="num">${n0(s.unid)} unid.</span></div>`).join('')}</div>
+      ${cz.top.length?`<span class="small">Lo que más rota en esas sucursales: ${cz.top.slice(0,5).map(t=>esc(P[t.art].n)+' ('+n0(t.u)+')').join(' · ')}</span>`:''}`:'<div class="empty">No hay sucursales de Farmashop ni San Roque de tu cartera en este brick.</div>'}
+    </section>`;
+}
+zona=zona2;
+{ const st=document.createElement('style'); st.textContent='.tops div{grid-template-columns:minmax(0,1fr) 96px 74px;align-items:baseline}.tops div>span:nth-child(n+2){text-align:right}.tops .tops-h{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line,#e5e7eb);padding-bottom:3px}'; document.head.appendChild(st); }
+
 // ---- Arranque
-const APP_VERSION='1.55';
+const APP_VERSION='1.56';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
