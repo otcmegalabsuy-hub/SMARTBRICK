@@ -2894,6 +2894,14 @@ document.addEventListener('click',e=>{
   pn.innerHTML=CX.k?cxBody(cur):''; pn.hidden=!CX.k;
 });
 
+// ---- v1.51 · Sucursales nuevas de Farmashop y San Roque (en el maestro, todavía sin Sell-Out)
+const esSucNueva=f=>!!f&&!!f.sin_datos&&!f.central&&(f.tipo==='FARMASHOP'||f.tipo==='SAN ROQUE');
+const txtSucNueva=f=>`Sucursal nueva en tu cartera: todavía no hay datos de Sell-Out de ${f.tipo==='FARMASHOP'?'Farmashop':'San Roque'} para esta sucursal. Se van a ver en la próxima carga de datos.`;
+{ const _rN=resumenV2; resumenV2=function(f){ if(!esSucNueva(f)) return _rN(f);
+    return `<div class="empty">${esc(txtSucNueva(f))}${Z[f.brick]?' Igual podés ver el mercado de su zona.':''}</div>${greenPanel(f)}`; }; }
+{ const _kN=kpiLine; kpiLine=function(f){ return esSucNueva(f)?'Sucursal nueva: todavía sin datos de Sell-Out.':_kN(f); }; }
+{ const _kH=kpiHablado; kpiHablado=function(f){ return esSucNueva(f)?txtSucNueva(f):_kH(f); }; }
+
 // ---- Arranque
 const APP_VERSION='1.51';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
