@@ -2933,8 +2933,23 @@ const conReg=(h,f)=>{ if(!regOK(f)) return h;
 // ---- v1.53 · Evolución de la sucursal: sin el recuadro "La evolución mes a mes todavía no está disponible"
 { const ev=CX_OPT.find(x=>x[0]==='evol'), _ev=ev[3]; ev[3]=function(f){ return _ev(f).replace(/\s*<div class="soon">[\s\S]*?<\/div>/,''); }; }
 
+// ---- v1.54 · Más sobre esta sucursal: "Prom." del Ritmo de las marcas en números enteros y sin el botón "Promedio sucursal"
+function cxRitmo2(f){
+  const C=cadAgg(f.tipo), S=sucAgg(f), T=esc(TIPO[f.tipo]), sem=C.dias/7, fs=C.conStock;
+  const stk={}; if(fs) (f.productos||[]).forEach(p=>{ const b=P[p.art]&&P[p.art].m; if(b&&p.listado&&p.stock!=null) stk[b]=(stk[b]||0)+Math.max(0,p.stock); });
+  const bs=[...new Set([...Object.keys(S.m),...Object.keys(C.m)])].filter(b=>(S.m[b]||0)>0||(C.m[b]||0)/C.n>=0.5);
+  const R=bs.map(b=>{ const u=S.m[b]||0, pr=(C.m[b]||0)/C.n; return {b, u, pr, i:pr?Math.round(u/pr*100):null, st:fs?(stk[b]||0):null, cob:fs&&u>0?(stk[b]||0)/(u/sem):null}; })
+    .sort((x,y)=>y.u-x.u||y.pr-x.pr);
+  if(!R.length) return '<div class="empty">No hay ventas de marcas de Megalabs en esta sucursal en el mes.</div>';
+  return `<table class="ptab sm"><thead><tr><th>Marca</th><th>Acá</th><th>Prom.</th><th>Índice</th>${fs?'<th>Cob.</th>':''}</tr></thead><tbody>${R.map(r=>`<tr><td>${esc(marca(r.b))}</td><td class="num"><b>${n0(r.u)}</b></td><td class="num">${n0(Math.round(r.pr))}</td><td class="num ${r.i==null?'':r.i>=100?'up':'down'}">${r.i==null?'–':r.i}</td>${fs?`<td class="num">${r.cob==null?(r.st?'<span class="chip-s">sin venta</span>':'–'):nf1.format(r.cob)+' sem.'}</td>`:''}</tr>`).join('')}</tbody></table>
+    <span class="small">Unidades vendidas por marca en ${esc(PR.so)}. Prom. = sucursal promedio de ${T} (${n0(C.n)} sucursales). Índice 100 = igual al promedio: más de 100, la marca rota más rápido que en la sucursal promedio.${fs?' Cob. = semanas de venta que cubre el stock de la sucursal al cierre del mes.':''}</span>`;
+}
+{ const r=CX_OPT.find(x=>x[0]==='ritmo'); if(r) r[3]=cxRitmo2;
+  const i=CX_OPT.findIndex(x=>x[0]==='prom'); if(i>=0) CX_OPT.splice(i,1);
+  const st=document.createElement('style'); st.textContent='#cxSec .opt3{grid-template-columns:repeat(2,minmax(0,1fr))}'; document.head.appendChild(st); }
+
 // ---- Arranque
-const APP_VERSION='1.53';
+const APP_VERSION='1.54';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
