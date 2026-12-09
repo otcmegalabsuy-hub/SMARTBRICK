@@ -2930,8 +2930,11 @@ const conReg=(h,f)=>{ if(!regOK(f)) return h;
     return h.replace(/^<div class="sm-res[^"]*">[\s\S]*?<\/span><\/div>/,head);
   }; }
 
+// ---- v1.53 · Evolución de la sucursal: sin el recuadro "La evolución mes a mes todavía no está disponible"
+{ const ev=CX_OPT.find(x=>x[0]==='evol'), _ev=ev[3]; ev[3]=function(f){ return _ev(f).replace(/\s*<div class="soon">[\s\S]*?<\/div>/,''); }; }
+
 // ---- Arranque
-const APP_VERSION='1.52';
+const APP_VERSION='1.53';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
