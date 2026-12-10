@@ -14,7 +14,12 @@ const cls = v => v==null ? '' : (v>0 ? 'up' : v<0 ? 'down' : '');
 const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const MARCA = {'DOLEX':'Dolex','CIRUELAX':'Ciruelax','MEGA OMEGA':'Mega Omega 3','OMEGA 3':'Omega 3','ANTIAX':'Antiax','MICOLIS':'Micolis','WEB-C':'Web-C','PIOSAN':'Piosan','LACRIMAX':'Lacrimax','UMBRELLA':'Umbrella','C-VIT':'C-Vit','ACTIVOX':'Activox','QUELAT':'Quelat','PRO FEMME':'Profemme','ZEROACNE':'Zero Acne'};
 const marca = m => MARCA[m] || m;
-const TIPO = {INDEPENDIENTE:'Independiente',FARMASHOP:'Farmashop','SAN ROQUE':'San Roque',NATAL:'Natal','EL TUNEL':'El Túnel',PIGALLE:'Pigalle'};
+const TIPO = {INDEPENDIENTE:'Independiente',FARMASHOP:'Farmashop','SAN ROQUE':'San Roque',NATAL:'Natal','EL TUNEL':'El Túnel',PIGALLE:'Pigalle','TIENDA FARMA':'Tienda Farma'};
+// v1.63 · cadenas con Sell-Out: las que traen los datos en D.cadenas (Farmashop, San Roque, Pigalle, Tienda Farma)
+function esTipoCad(t){ return !!(typeof D!=='undefined'&&D&&D.cadenas&&D.cadenas[t]); }
+function conStockT(t){ return esTipoCad(t)&&!!D.cadenas[t].con_stock; }
+function listaCadenas(){ const n=Object.keys((typeof D!=='undefined'&&D&&D.cadenas)||{}).map(t=>TIPO[t]||t); return n.length>1?n.slice(0,-1).join(', ')+' y '+n[n.length-1]:(n[0]||'cadenas'); }
+const aCosto=t=>esTipoCad(t)&&D.cadenas[t].valor==='costo';
 const zonaCorta = b => { const z=Z[b]; if(!z) return 'Sin brick asignado'; return z.desc.replace(/^[^:]{2,20}:\s*/,'').replace(/\s*\(.*\)$/,'').replace(/\bDe\b/g,'de').replace(/\bY\b/g,'y'); };
 const zonaDepto = b => { const z=Z[b]; if(!z) return ''; const p=((z.desc||'').match(/^([^:]{2,20}):/)||[])[1]||''; return /^Mdeo/.test(p)?'Montevideo':p.trim(); };
 const MES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -171,7 +176,7 @@ function brandCtx(f,b){
     x.ps=f.productos.filter(p=>P[p.art].m===b && (p.listado||p.u_cadena>0));
     x.uS=x.ps.reduce((s,p)=>s+(p.u||0),0); x.uC=x.ps.reduce((s,p)=>s+(p.u_cadena||0),0);
     x.idx = x.uC ? x.uS/x.uC*100 : null;
-    x.sinStock = f.tipo==='FARMASHOP' ? x.ps.filter(p=>p.listado&&(p.stock||0)<=0&&p.u_cadena>=1) : [];
+    x.sinStock = conStockT(f.tipo) ? x.ps.filter(p=>p.listado&&(p.stock||0)<=0&&p.u_cadena>=1) : [];
   }
   // zona (CloseUp)
   const zb=D.cu[f.brick];
@@ -198,7 +203,7 @@ function brandCtx(f,b){
     }
   }
   // cadenas del brick
-  x.chains = F.filter(c=>c.brick===f.brick && (c.tipo==='FARMASHOP'||c.tipo==='SAN ROQUE') && c.id!==f.id && !c.sin_datos);
+  x.chains = F.filter(c=>c.brick===f.brick && esTipoCad(c.tipo) && c.id!==f.id && !c.sin_datos);
   return x;
 }
 
@@ -269,7 +274,7 @@ function marcaView(f){
   } else if(!f.sin_datos){
     const ps=x.ps.slice().sort((p1,p2)=>(p2.u||0)-(p1.u||0)||p2.u_cadena-p1.u_cadena);
     const mx=Math.max(1,...ps.map(p=>Math.max(p.u||0,p.u_cadena||0)));
-    const fs=f.tipo==='FARMASHOP';
+    const fs=conStockT(f.tipo);
     h+=`<section class="sec"><div class="sec-h"><h2>${esc(mb)} en esta sucursal</h2><span class="src">Sell-Out ${TIPO[f.tipo]} · ${PR.so}</span></div>
       <div class="kpis">
         <div class="kpi"><span class="l">Unidades en ${PR.so}</span><span class="v num">${n0(x.uS)}</span><span class="s num">promedio ${TIPO[f.tipo]}: ${nf1.format(x.uC)}</span></div>
@@ -358,7 +363,7 @@ function compras(f){
 
 function ventas(f){
   if(f.sin_datos) return `<div class="empty">${f.central?esc(TIPO[f.tipo]||f.tipo)+' no informa sell-out por sucursal.':'Sin datos de sell-out para esta sucursal en '+PR.so+'.'}</div>`;
-  const fs=f.tipo==='FARMASHOP';
+  const fs=conStockT(f.tipo);
   const R=f.productos.map(p=>({...p,...P[p.art]})).filter(p=>p.listado||p.u_cadena>0).sort((a,b)=>(b.u||0)-(a.u||0)||(b.u_cadena-a.u_cadena));
   const flag=p=>{ if(fs&&p.listado&&(p.stock||0)<=0&&p.u_cadena>=3) return '<span class="kind recuperar">sin stock</span>';
     if(fs&&p.listado&&(p.stock||0)>=3&&(p.u||0)===0&&p.u_cadena>=2) return '<span class="kind incorporar">sin rotación</span>';
@@ -541,7 +546,7 @@ $('#cCartera').addEventListener('change',async e=>{ const sel=e.target; sel.disa
 
 // ---- 2 · Inicio
 const MST={ fecha: null, mode: (m=>m==='ruta'?'ruta':'farm')(store.get('mode','farm')), tipo: store.get('tipo','todas'), zona: store.get('zonaSel', null), orden: store.get('orden','prio'), q:'', farm: null };
-const TIPOS=[['todas','Todos'],['INDEPENDIENTE','Independientes'],['FARMASHOP','Farmashop'],['SAN ROQUE','San Roque'],['EL TUNEL','El Túnel'],['PIGALLE','Pigalle'],['NATAL','Natal']];
+const TIPOS=[['todas','Todos'],['INDEPENDIENTE','Independientes'],['FARMASHOP','Farmashop'],['SAN ROQUE','San Roque'],['PIGALLE','Pigalle'],['TIENDA FARMA','Tienda Farma'],['EL TUNEL','El Túnel'],['NATAL','Natal']];
 function farmList(){
   let L=F.filter(f=> MST.mode==='zona' ? (MST.zona==='sin' ? !f.brick : String(f.brick)===MST.zona)
                                         : ((MST.tipo==='todas'||f.tipo===MST.tipo) && (!MST.q || f.nombre.toLowerCase().includes(MST.q))));
@@ -973,7 +978,7 @@ function renderFarmTab(){
   const cp=p.querySelector('#copiar'); if(cp) cp.addEventListener('click',copiarPedido);
   const am=p.querySelector('#analizar'); if(am) am.addEventListener('click',()=>openMarcas());
 }
-const fuentes=()=>`<div class="foot"><span>Fuentes: Venta Real (al ${D.corte.venta_real}) · CloseUp Bricks (${D.corte.closeup}) · Sell-Out Farmashop y San Roque (${D.corte.cadenas})${D.stock_mega?' · Stock Mega (al '+esc(D.stock_mega.fecha)+')':''}</span><span>Cartera de ${esc(D.vendedor)}${SES&&SES.rol!=='vendedor'?' · vista de '+esc(SES.nombre):''}</span></div>`;
+const fuentes=()=>`<div class="foot"><span>Fuentes: Venta Real (al ${D.corte.venta_real}) · CloseUp Bricks (${D.corte.closeup}) · Sell-Out ${listaCadenas()} (${D.corte.cadenas})${D.stock_mega?' · Stock Mega (al '+esc(D.stock_mega.fecha)+')':''}</span><span>Cartera de ${esc(D.vendedor)}${SES&&SES.rol!=='vendedor'?' · vista de '+esc(SES.nombre):''}</span></div>`;
 function greenPanel(f){
   const A=f.alertas||[], lbl={alta:'Alta',media:'Media',positiva:'Bien'};
   return `<section class="green"><div class="green-h"><h2>Qué mirar antes de entrar</h2>${btnEscuchar('farm:'+f.id)}</div>${A.length?A.map((a,ai)=>`<div class="gitem" data-say="a${ai}"><span class="gpill ${a.nivel}">${lbl[a.nivel]}</span><b>${esc(a.titulo)}</b><p>${esc(a.detalle)} <em>${esc(a.fuente)}</em></p></div>`).join(''):'<p class="gempty">No hay alertas para este punto de venta.</p>'}</section>`;
@@ -1075,7 +1080,7 @@ function marcaScreen(f){
           ${hrows(rows.map(r=>({label:esc(P[r.a].n),w:r.u/mx*100,cls:r.u>0?'b-sel':'b-oth',val:r.u>0?n0(r.u):'<span class="kind incorporar" style="margin:0">no compra</span>',sub:r.p&&r.p.dias!=null?'hace '+r.p.dias+' d':null,title:P[r.a].n})))}</section>`;
     }
   } else if(!f.sin_datos){
-    const fs=f.tipo==='FARMASHOP';
+    const fs=conStockT(f.tipo);
     h+=`<div class="dcard"><span class="l">Unidades (${PR.soY})</span><span class="v num">${n0(x.uS)}</span><span class="s num">promedio ${TIPO[f.tipo]}: ${nf1.format(x.uC)}</span></div>
       <div class="dcard"><span class="l">Contra la sucursal promedio</span><span class="v num">${x.idx==null?'–':sp(x.idx-100,nf0.format(x.idx))}</span><span class="s">100 = sucursal promedio de ${TIPO[f.tipo]}</span></div>
       <div class="dcard"><span class="l">Presentaciones con venta en ${PR.so}</span><span class="v num">${x.ps.filter(p=>(p.u||0)>0).length} de ${x.sk.length}</span><span class="s">${fs?x.sinStock.length+' sin stock al cierre':'San Roque no informa stock'}</span></div>`;
@@ -2374,7 +2379,7 @@ function farmaDetail(f){
   } else {
     d.sellout_mes={mes:PR.soY,unidades:k.unid,venta_sin_iva:k.venta,indice_vs_sucursal_promedio:k.indice,puesto:k.rank,de:k.n_suc};
     d.top_productos_mes=(f.productos||[]).filter(p=>p.u>0).sort((a,b)=>b.u-a.u).slice(0,10).map(p=>`${P[p.art].n}: ${p.u} unid.${p.stock!=null?' stock '+p.stock:''}`);
-    if(f.tipo==='FARMASHOP') d.sin_stock=(f.productos||[]).filter(p=>p.listado&&(p.stock||0)<=0&&p.u_cadena>=1).map(p=>P[p.art].n);
+    if(conStockT(f.tipo)) d.sin_stock=(f.productos||[]).filter(p=>p.listado&&(p.stock||0)<=0&&p.u_cadena>=1).map(p=>P[p.art].n);
   }
   d.pedido_sugerido=(f.pedido||[]).map(q=>`${q.tipo}: ${P[q.art].n}${q.cant!=null?' x'+q.cant:''} (${q.motivo})`);
   return d;
@@ -2431,7 +2436,7 @@ const numTok=t=>/^\d+$/.test(t)?String(parseInt(t,10)):t;
 const qTokens=q=>new Set(norm(q).split(' ').filter(Boolean).map(numTok));
 function detectFarms(q){
   const qt=qTokens(q), nq=' '+norm(q)+' ', out=[];
-  const cadena={FARMASHOP:/ farmashop /,'SAN ROQUE':/ (san roque|roque) /,NATAL:/ natal /,'EL TUNEL':/ tunel /,PIGALLE:/ pigalle /};
+  const cadena={FARMASHOP:/ farmashop /,'SAN ROQUE':/ (san roque|roque) /,NATAL:/ natal /,'EL TUNEL':/ tunel /,PIGALLE:/ (pigalle|expandir) /,'TIENDA FARMA':/ tienda farma /};
   F.forEach(f=>{
     const tk=norm(f.nombre).split(' ').map(numTok).filter(t=>t&&!STOPW.has(t)&&(t.length>=3||/^\d+$/.test(t)));
     if(!tk.length) return;
@@ -2784,7 +2789,7 @@ const sinKpisExtra=h=>h.replace(/<div class="kpi"><span class="l">Último trimes
 // productos de Megalabs listados en la sucursal con 2 unidades o menos de stock al cierre del mes del Sell-Out.
 // El botón aparece cuando la cadena informa stock por sucursal (hoy Farmashop; el archivo de San Roque trae solo ventas).
 const QUIEBRE_MAX=2;
-function conQuiebres(f){ return !!f&&(f.tipo==='FARMASHOP'||f.tipo==='SAN ROQUE')&&!f.sin_datos&&!!(D.cadenas&&D.cadenas[f.tipo]&&D.cadenas[f.tipo].con_stock); }
+function conQuiebres(f){ return !!f&&!f.sin_datos&&conStockT(f.tipo); }
 function quiebres(f){
   const T=esc(TIPO[f.tipo]);
   const L=(f.productos||[]).filter(p=>p.listado&&p.stock!=null&&p.stock<=QUIEBRE_MAX&&P[p.art])
@@ -2835,7 +2840,7 @@ const sinKpisCadena=h=>h.replace(/<div class="kpi"><span class="l">Unidades (?:v
 //   Evolución de la sucursal · Ritmo de las marcas · Promedio sucursal (mix de marcas de la sucursal vs. la cadena).
 // Datos: Sell-Out de la cadena (un mes por carga). La evolución mes a mes necesita el Sell-Out de meses anteriores.
 const CX={k:null, id:null};
-const esCadSO=f=>!!f&&!f.sin_datos&&(f.tipo==='FARMASHOP'||f.tipo==='SAN ROQUE')&&!!(D.cadenas&&D.cadenas[f.tipo]&&D.cadenas[f.tipo].p);
+const esCadSO=f=>!!f&&!f.sin_datos&&esTipoCad(f.tipo)&&!!D.cadenas[f.tipo].p;
 function cadAgg(t){
   const c=D.cadenas[t], m={}; let tot=0;
   Object.entries(c.p).forEach(([a,v])=>{ const b=P[a]&&P[a].m; if(!b) return; m[b]=(m[b]||0)+(v[0]||0); tot+=v[0]||0; });
@@ -2895,8 +2900,8 @@ document.addEventListener('click',e=>{
 });
 
 // ---- v1.51 · Sucursales nuevas de Farmashop y San Roque (en el maestro, todavía sin Sell-Out)
-const esSucNueva=f=>!!f&&!!f.sin_datos&&!f.central&&(f.tipo==='FARMASHOP'||f.tipo==='SAN ROQUE');
-const txtSucNueva=f=>`Sucursal nueva en tu cartera: todavía no hay datos de Sell-Out de ${f.tipo==='FARMASHOP'?'Farmashop':'San Roque'} para esta sucursal. Se van a ver en la próxima carga de datos.`;
+const esSucNueva=f=>!!f&&!!f.sin_datos&&!f.central&&esTipoCad(f.tipo);
+const txtSucNueva=f=>`Sucursal nueva en tu cartera: todavía no hay datos de Sell-Out de ${TIPO[f.tipo]||f.tipo} para esta sucursal. Se van a ver en la próxima carga de datos.`;
 { const _rN=resumenV2; resumenV2=function(f){ if(!esSucNueva(f)) return _rN(f);
     return `<div class="empty">${esc(txtSucNueva(f))}${Z[f.brick]?' Igual podés ver el mercado de su zona.':''}</div>${greenPanel(f)}`; }; }
 { const _kN=kpiLine; kpiLine=function(f){ return esSucNueva(f)?'Sucursal nueva: todavía sin datos de Sell-Out.':_kN(f); }; }
@@ -3042,8 +3047,27 @@ CX_OPT.forEach(o=>{ const fn=o[3]; o[3]=function(f){ return sinNSuc(fn(f)); }; }
 // ---- v1.62 · Marcas: "Lo más importante" pasa a "Lo más importante en este Brick"
 { const _ms=marcaScreen; marcaScreen=function(f){ return _ms(f).replace('<h2 class="mhead">Lo más importante</h2>','<h2 class="mhead">Lo más importante en este Brick</h2>'); }; }
 
+
+// ---- v1.63 · Nuevas cadenas con Sell-Out: Pigalle (Expandir) y Tienda Farma.
+// Las cadenas se reconocen por los datos (D.cadenas): Tienda Farma informa stock (tiene Quiebres y cobertura);
+// Pigalle no informa stock y su valor viene a costo (Expandir), por eso se aclara "a costo" donde aparece la venta.
+// Pigalle trae además la historia mensual: "Evolución de la sucursal" muestra los últimos 12 meses.
+const costoHTML=(f,h)=>!aCosto(f.tipo)?h:h
+  .replace(new RegExp('sell-out '+TIPO[f.tipo]+'</span>','g'),'sell-out '+TIPO[f.tipo]+' · a costo</span>')
+  .replace(/unidades y venta (sin IVA )?de productos OTC Megalabs\./g,'unidades y valor a costo (sin IVA) de productos OTC Megalabs, como los informa Expandir.')
+  .replace(/(\$[^<]*?) sin IVA<\/span>/g,'$1 a costo</span>');
+{ const _r=resumenV2; resumenV2=function(f){ const h=_r(f); return f&&!esFarmacia(f)?costoHTML(f,h):h; }; }
+{ const _r=resumen; resumen=function(f){ const h=_r(f); return f&&!esFarmacia(f)?costoHTML(f,h):h; }; }
+{ const _k=kpiHablado; kpiHablado=function(f){ const t=_k(f); return f&&!f.sin_datos&&!esFarmacia(f)&&aCosto(f.tipo)?t.replace(' sin IVA ',' a costo '):t; }; }
+{ const _q=quiebres; quiebres=function(f){ const h=_q(f);
+    if(!f||f.tipo==='FARMASHOP') return h;
+    const T=esc(TIPO[f.tipo]);
+    return h.replace(`Sell-Out ${T} · cierre de ${esc(PR.so)}`,`Sell-Out ${T} · ${esc(PR.so)}`)
+            .replace(`Stock y ventas de ${esc(PR.so)} informados por ${T} (no es stock en tiempo real).`,`Ventas de ${esc(PR.so)} y stock informados por ${T} junto con su Sell-Out (no es stock en tiempo real).`);
+  }; }
+
 // ---- Arranque
-const APP_VERSION='1.62';
+const APP_VERSION='1.63';
 document.querySelectorAll('.powered').forEach(el=>el.insertAdjacentHTML('beforeend',`<span class="ver" style="opacity:.55;font-size:12px">· v${APP_VERSION}</span>`));
 async function arranque(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
